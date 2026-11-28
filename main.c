@@ -1,61 +1,48 @@
-#include <stdio.h>
+
+#include "rng.h"
 #include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <time.h>
 
-typedef struct
-{
-    uint32_t rows, cols;
-    float *data;
-} matrix;
+#define MAT_SIZE 512
+#define BEST_OF_N 8
 
+int main(void) {
+  float *mat_data = malloc(MAT_SIZE * MAT_SIZE * 3 * sizeof(*mat_data));
 
-void mat_print(matrix m) 
-{
-    for (size_t i = 0; i < m.rows; ++i) 
-    {
-        for (size_t j = 0; j < m.cols; ++j) 
-        {
-            printf(" %6.2f", *(m.data + i * m.cols + j));
-        }
-        printf("\n");
+  matrix a = {
+      .rows = MAT_SIZE,
+      .cols = MAT_SIZE,
+      .data = mat_data + 0 * MAT_SIZE * MAT_SIZE,
+  };
+  matrix b = {
+      .rows = MAT_SIZE,
+      .cols = MAT_SIZE,
+      .data = mat_data + 1 * MAT_SIZE * MAT_SIZE,
+  };
+  matrix c = {
+      .rows = MAT_SIZE,
+      .cols = MAT_SIZE,
+      .data = mat_data + 2 * MAT_SIZE * MAT_SIZE,
+  };
+
+  mat_fun(a, rng_norm);
+  mat_fun(b, rng_norm);
+
+  uint64_t fastest_ns = UINT64_MAX;
+  for (size_t i = 0; i < BEST_OF_N; ++i) {
+    uint64_t start_ns = clock_gettime_nsec_np(CLOCK_MONOTONIC);
+    mat_mul(c, a, b);
+    uint64_t dur_ns = clock_gettime_nsec_np(CLOCK_MONOTONIC) - start_ns;
+    if (dur_ns < fastest_ns) {
+      fastest_ns = dur_ns;
+    }
   }
-}
+  double dur_ms = fastest_ns / 1e6;
+  printf("mat_mul time: %.2f ms\n", dur_ms);
 
-void mat_add(matrix c, matrix a, matrix b) 
-{
-    for (size_t i = 0; i < c.rows; ++i) 
-    {
-        for (size_t j = 0; j < c.cols; ++j) 
-        {
-           *(c.data + i *c.cols + j) =  *(a.data + i * a.cols + j) + *(b.data + i * b.cols + j);
-        }
-       
-  }
+  free(mat_data);
 
-}
-
-int main(void)
-{
-
-    matrix m = {2, 3, (float[]) {
-    1, 2, 3,
-    4, 5, 6,
-    }};
-
-    matrix n = {2, 3, (float[]) {
-    -1, -2, -3,
-    -4, -5, -6,
-    }};
-
-    matrix c = {2, 3, (float[]) {
-    0,0,0,
-    0,0,0,
-    }};
-    mat_print(m);
-    mat_print(n);
-
-    mat_add(c, m, n);
-
-    mat_print(c);
-    
-    return 0;
+  return 0;
 }
